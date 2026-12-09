@@ -22,18 +22,19 @@ import com.lightningkite.services.database.insertOne
 import com.lightningkite.services.database.inside
 import com.lightningkite.services.database.or
 import com.lightningkite.services.database.updateRestrictions
-import com.lightningkite.toEmailAddress
+import com.lightningkite.services.data.toEmailAddress
 import kotlin.uuid.Uuid
 
 object UserEndpoints : ServerBuilder() {
 
     val info = Server.database.modelInfo(
         auth = UserAuth.require(),
+        tableName = "User",
         permissions = {
             val allowedRoles = UserRole.entries.filter { it <= auth.userRole() }
             val admin: Condition<User> =
-                if (this.auth.userRole() >= UserRole.Admin) condition { it.role inside allowedRoles } else Condition.Never
-            val self = condition<User> { it._id eq auth.id }
+                if (this.auth.userRole() >= UserRole.Admin) Condition { it.role inside allowedRoles } else Condition.Never
+            val self = Condition<User> { it._id eq auth.id }
             ModelPermissions(
                 create = admin,
                 read = admin or self,
@@ -52,7 +53,7 @@ object UserEndpoints : ServerBuilder() {
     val initAdminUser = path.path("initAdminUser") bind startupOnce(Server.database) {
         println("Adding user")
         val email = "ajdittli@gmail.com".toEmailAddress()
-        info.table().deleteMany(condition { it.email.eq(email) })
+        info.table().deleteMany(Condition { it.email.eq(email) })
         info.table().insertOne(
             User(
                 _id = Uuid.Companion.fromLongs(0L, 10L),

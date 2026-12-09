@@ -19,7 +19,8 @@ val currentSession: Reactive<UserSession?> = rememberSuspending {
     val token = sessionToken() ?: return@rememberSuspending null
     val api = selectedApi().api
 
-    val authApi = api.withHeaderCalculator(api.userAuth.accessToken(token))
+    val accessToken = api.userAuth.accessToken(token)
+    val authApi = api.withHeaderCalculator { listOf("Authorization" to accessToken()) }
     try {
         val self = authApi.userAuth.getSelf()
 
@@ -68,11 +69,10 @@ suspend fun deregisterToken() {
     }
 }
 
-fun ExceptionToMessages.installLoggedOutErrors() {
-    this += ExceptionToMessage<LsErrorException>(
-        priority = 3.0f,
-        additionalCondition = { it.error.message == "Session has been terminated." }
-    ) {
+fun ExceptionHandlersTree.installLoggedOutErrors() {
+    this += ExceptionToMessage<LsErrorException>(3.0f) {
+        if (it.error.message != "Session has been terminated.") return@ExceptionToMessage null
+
         currentSessionFailed.invokeAll()
         ExceptionMessage(
             "Logged Out",

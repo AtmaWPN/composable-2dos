@@ -22,17 +22,18 @@ import com.lightningkite.services.database.insertOne
 import com.lightningkite.services.database.inside
 import com.lightningkite.services.database.or
 import com.lightningkite.services.database.updateRestrictions
-import com.lightningkite.toEmailAddress
+import com.lightningkite.services.data.toEmailAddress
 import kotlin.uuid.Uuid
 
 object TaskSetEndpoints : ServerBuilder() {
 
     val info = Server.database.modelInfo(
         auth = UserAuth.require(),
+        tableName = "TaskSet",
         permissions = {
             val admin: Condition<TaskSet> =
                 if (this.auth.userRole() >= UserRole.Admin) Condition.Always else Condition.Never
-            val self = condition<TaskSet> { it.user eq auth.id }
+            val self = Condition<TaskSet> { it.user eq auth.id }
             ModelPermissions(
                 create = admin or self,
                 read = admin or self,

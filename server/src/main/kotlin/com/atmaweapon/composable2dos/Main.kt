@@ -6,7 +6,7 @@ import com.lightningkite.lightningserver.settings.loadFromFile
 import com.lightningkite.lightningserver.typed.sdk.CachingSdk
 import com.lightningkite.lightningserver.typed.sdk.FetcherSdk
 import com.lightningkite.lightningserver.typed.sdk.SDK.writeUsingDefaultSettings
-import com.lightningkite.services.data.KFile
+import com.lightningkite.services.kfile.KFile
 import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.server.netty.*

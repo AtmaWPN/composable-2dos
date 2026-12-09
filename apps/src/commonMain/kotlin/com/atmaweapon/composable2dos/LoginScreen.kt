@@ -7,7 +7,7 @@ import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.navigation.Page
 import com.lightningkite.kiteui.navigation.pageNavigator
 import com.lightningkite.kiteui.reactive.PersistentProperty
-import com.lightningkite.kiteui.views.ViewWriter
+import com.lightningkite.kiteui.views.ElementWriter
 import com.lightningkite.kiteui.views.centered
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.l2.field
@@ -26,7 +26,7 @@ class LoginPage : Page, UseFullPage {
 
     val backendSelectorEnabled = PersistentProperty("backendSelectorEnabled", false)
 
-    override fun ViewWriter.render() {
+    override fun ElementWriter.CanAddTheme.render() {
 
         val authUI = remember {
             val api = selectedApi().api

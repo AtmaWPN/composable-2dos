@@ -9,6 +9,7 @@ import com.lightningkite.reactive.context.*
 import com.lightningkite.reactive.core.*
 import com.lightningkite.reactive.extensions.*
 import com.lightningkite.reactive.lensing.lens
+import kotlinx.coroutines.CancellationException
 import kotlin.math.*
 
 // ─── OKHSV color math ────────────────────────────────────────────────────────
@@ -293,12 +294,33 @@ data class OkhsvColor(
 
 // ─── Color slider component ─────────────────────────────────────────────────
 
+// A lens whose write uses the source's current state instead of calling `awaitOnce`.
+// `awaitOnce` activates a lazy source (like the derived OKHSV `remember`) and resumes the
+// writer from inside that source's calculation. The write then changes a value the source
+// reads, making it re-trigger itself while it is still publishing the value that woke the
+// writer up. The slider only writes while the picker is on screen, so the state is ready;
+// dropping a write while it is not ready is safer than turning it into a reentrant cycle.
+private fun <T, L> MutableReactive<T>.lensUsingCurrent(
+    get: (T) -> L,
+    modify: (T, L) -> T,
+): MutableReactive<L> {
+    val source = this
+    return object : MutableReactive<L> {
+        override val state: ReactiveState<L> get() = source.state.map(get)
+        override fun addListener(listener: () -> Unit): Release = source.addListener(listener)
+        override suspend fun set(value: L) {
+            val current = source.state.getOrNull() ?: return
+            source.set(modify(current, value))
+        }
+    }
+}
+
 private fun ViewWriter.colorSlider(
     value: MutableReactive<Double>,
     gradientStops: Reactive<List<GradientStop>>,
 ) {
     row {
-        sizeConstraints(height = 1.5.rem).expanding.canvas {
+        expanding.sizeConstraints(height = 1.5.rem).canvas {
             var currentValue by Signal(0.0)
             var currentStops by Signal(listOf<GradientStop>())
 
@@ -308,7 +330,16 @@ private fun ViewWriter.colorSlider(
                 private fun update(x: Double, width: Double) {
                     val newValue = (x / width).coerceIn(0.0, 1.0)
                     reactiveSuspending {
-                        value.set(newValue)
+                        try {
+                            value.set(newValue)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            // The bound value may briefly be unavailable (e.g. while the color is
+                            // still loading); log instead of silently swallowing the failure so the
+                            // rest of the redraw still runs.
+                            println("Color slider write failed: $e")
+                        }
                         invalidate()
                     }
                 }
@@ -367,58 +398,68 @@ private fun ViewWriter.colorSlider(
 
 // ─── Color picker component ───────────────────────────────────────────────────
 
-fun ViewWriter.okhsvColorPicker(color: MutableReactive<Color>) {
+fun ElementWriter.CanAddTheme.okhsvColorPicker(color: MutableReactive<Color>) {
     col {
-        val okhsv = MutableRemember { OkhsvColor.fromRGB(color()) }
-
-        color bind okhsv.lens { it.toRGB() }.withWrite { OkhsvColor.fromRGB(it) }
-
-        reactive {
-            if (okhsv.state.ready) {
-                val parentColor = color()
-                val local = okhsv.state.raw.toRGB()
-                val tolerance = 0.01f
-                val isDifferent =
-                    abs(parentColor.red - local.red) > tolerance ||
-                        abs(parentColor.green - local.green) > tolerance ||
-                        abs(parentColor.blue - local.blue) > tolerance
-                if (isDifferent) {
-                    okhsv.value = OkhsvColor.fromRGB(parentColor)
-                }
-            }
+        // Derive the OKHSV state directly from the bound color. Writes are routed through
+        // `edits`, which pushes the converted color back to `color` once. Keeping `okhsv`
+        // derived (instead of as a separate mutable signal that also writes to `color`)
+        // avoids a reactive write-after-read loop. Doing that loop in a reactive block
+        // causes ReactiveReentrancyException on pages that bind `color` to a Draft.
+        val okhsv = remember { OkhsvColor.fromRGB(color()) }
+        val edits = okhsv.withWrite { newOkhsv ->
+            color.set(newOkhsv.toRGB())
         }
 
         val gradientGrit = 8
 
+        // Each slider's gradient only depends on the two OKHSV components it does NOT edit,
+        // so cache each gradient against those (via lenses) instead of the whole OKHSV value —
+        // dragging a slider no longer recomputes its own gradient.
+        val hueGradientInput = edits.lens { it.saturation to it.value }
+        val saturationGradientInput = edits.lens { it.hue to it.value }
+        val valueGradientInput = edits.lens { it.hue to it.saturation }
+
         // Hue slider
         colorSlider(
-            value = okhsv.lens(get = { it.hue.toDouble() }, set = { okhsv.state.raw.copy(hue = it.toFloat()) }),
+            value = edits.lensUsingCurrent(
+                get = { it.hue.toDouble() },
+                modify = { old, new -> old.copy(hue = new.toFloat()) },
+            ),
             gradientStops = remember {
+                val (saturation, value) = hueGradientInput()
                 (0..gradientGrit).map { i ->
                     val t = i / gradientGrit.toFloat()
-                    GradientStop(t, okhsv().copy(hue = t).toRGB())
+                    GradientStop(t, OkhsvColor(t, saturation, value).toRGB())
                 }
             },
         )
 
         // Saturation slider
         colorSlider(
-            value = okhsv.lens(get = { it.saturation.toDouble() }, set = { okhsv.state.raw.copy(saturation = it.toFloat()) }),
+            value = edits.lensUsingCurrent(
+                get = { it.saturation.toDouble() },
+                modify = { old, new -> old.copy(saturation = new.toFloat()) },
+            ),
             gradientStops = remember {
+                val (hue, value) = saturationGradientInput()
                 (0..gradientGrit).map { i ->
                     val t = i / gradientGrit.toFloat()
-                    GradientStop(t, okhsv().copy(saturation = t).toRGB())
+                    GradientStop(t, OkhsvColor(hue, t, value).toRGB())
                 }
             },
         )
 
         // Value slider
         colorSlider(
-            value = okhsv.lens(get = { it.value.toDouble() }, set = { okhsv.state.raw.copy(value = it.toFloat()) }),
+            value = edits.lensUsingCurrent(
+                get = { it.value.toDouble() },
+                modify = { old, new -> old.copy(value = new.toFloat()) },
+            ),
             gradientStops = remember {
+                val (hue, saturation) = valueGradientInput()
                 (0..gradientGrit).map { i ->
                     val t = i / gradientGrit.toFloat()
-                    GradientStop(t, okhsv().copy(value = t).toRGB())
+                    GradientStop(t, OkhsvColor(hue, saturation, t).toRGB())
                 }
             },
         )
@@ -433,7 +474,7 @@ fun ViewWriter.okhsvColorPicker(color: MutableReactive<Color>) {
                     }
                 }
             }
-            expanding.centeredVertically.text {
+            centeredVertically.expanding.text {
                 ::content { color().toAlphalessWeb() }
             }
         }

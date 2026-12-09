@@ -27,6 +27,7 @@ dependencies {
     implementation(libs.lightningServer.sessions)
     implementation(libs.lightningServer.sessions.email)
     implementation(libs.lightningServer.sessions.sms)
+    implementation(libs.lightningServer.sessions.totp)
     implementation(libs.lightningServer.engine.aws)
     implementation(libs.lightningServer.secretSource.aws)
     implementation(libs.lightningServer.engine.netty)
@@ -38,6 +39,7 @@ dependencies {
     implementation(libs.services.notifications.firebase)
     implementation(libs.services.email.javasmtp)
     implementation(libs.services.files.s3)
+    implementation(libs.services.kfile)
     implementation(libs.kotliner.cli)
 
     ksp(libs.services.database.processor)

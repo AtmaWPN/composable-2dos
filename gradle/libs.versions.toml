@@ -2,17 +2,16 @@
 agp = "8.12.3"
 desugar_jdk_libsVersion = "2.1.5"
 firebaseMessagingKtx = "24.1.2"
-graalVmNative = "0.11.3"
-jsPlainObjects = "2.3.0"
-kfc = "16.5.0"
-kiteui = "7.0.0-prerelease-297"
-kotlin = "2.2.20"
+graalVmNative = "1.1.14"
+kfc = "19.16.0"
+kiteui = "8.4.1"
+kotlin = "2.4.20"
 kotlinerCli = "1.0.5"
 kotlinxSerializationCsvDurable = "0.2.21-1"
-ksp = "2.2.20-2.0.4"
-lightningServer = "5.0.0-prerelease-403"
-lightningServerKiteui = "8.0.0-prerelease-137"
-serviceAbstractions = "0.0.1-211"
+ksp = "2.3.12"
+lightningServer = "5.4.1"
+lightningServerKiteui = "9.4.1"
+serviceAbstractions = "1.4.1"
 shadow = "8.1.1"
 
 [libraries]
@@ -32,6 +31,7 @@ lightningServer-sessions = { module = "com.lightningkite.lightningserver:session
 lightningServer-sessions-email = { module = "com.lightningkite.lightningserver:sessions-email", version = { ref = "lightningServer" } }
 lightningServer-sessions-shared = { module = "com.lightningkite.lightningserver:sessions-shared", version = { ref = "lightningServer" } }
 lightningServer-sessions-sms = { module = "com.lightningkite.lightningserver:sessions-sms", version = { ref = "lightningServer" } }
+lightningServer-sessions-totp = { module = "com.lightningkite.lightningserver:sessions-totp", version = { ref = "lightningServer" } }
 lightningServer-typed = { module = "com.lightningkite.lightningserver:typed", version = { ref = "lightningServer" } }
 lightningServer-typed-shared = { module = "com.lightningkite.lightningserver:typed-shared", version = { ref = "lightningServer" } }
 lightningServer-client = { module = "com.lightningkite.lightningserver:client", version = { ref = "lightningServerKiteui" } }
@@ -42,6 +42,7 @@ services-database-mongodb = { module = "com.lightningkite.services:database-mong
 services-database-processor = { module = "com.lightningkite.services:database-processor", version = { ref = "serviceAbstractions" } }
 services-email-javasmtp = { module = "com.lightningkite.services:email-javasmtp", version = { ref = "serviceAbstractions" } }
 services-files-s3 = { module = "com.lightningkite.services:files-s3", version = { ref = "serviceAbstractions" } }
+services-kfile = { module = "com.lightningkite.services:kfile", version = { ref = "serviceAbstractions" } }
 services-notifications-firebase = { module = "com.lightningkite.services:notifications-fcm", version = { ref = "serviceAbstractions" } }
 desugarJdkLibs = { module = "com.android.tools:desugar_jdk_libs", version = { ref = "desugar_jdk_libsVersion" } }
 firebase-messaging-ktx = { module = "com.google.firebase:firebase-messaging-ktx", version = { ref = "firebaseMessagingKtx" } }
@@ -59,4 +60,4 @@ ksp = { id = "com.google.devtools.ksp", version = { ref = "ksp" } }
 serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version = { ref = "kotlin" } }
 shadow = { id = "com.github.johnrengelman.shadow", version = { ref = "shadow" } }
 kfc = { id = "io.github.turansky.kfc.application", version = { ref = "kfc" } }
-kjsplain = { id = "org.jetbrains.kotlin.plugin.js-plain-objects", version = { ref = "jsPlainObjects" } }
+kjsplain = { id = "org.jetbrains.kotlin.plugin.js-plain-objects", version = { ref = "kotlin" } }

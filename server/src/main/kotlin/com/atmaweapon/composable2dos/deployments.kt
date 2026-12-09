@@ -15,12 +15,13 @@ import com.lightningkite.services.database.mongodb.mongodbAtlasFree
 import com.lightningkite.services.email.javasmtp.awsSesDomain
 import com.lightningkite.services.email.javasmtp.awsSesSmtp
 import com.lightningkite.services.files.s3.awsS3Bucket
-import com.lightningkite.services.otel.OpenTelemetrySettings
+import com.lightningkite.services.telemetry.TelemetryBackend
+import com.lightningkite.services.terraform.AwsVpc
 import com.lightningkite.services.terraform.TerraformProvider
 import com.lightningkite.services.terraform.TerraformProviderImport
 import com.lightningkite.services.terraform.byVariable
 import com.lightningkite.services.terraform.direct
-import com.lightningkite.toEmailAddress
+import com.lightningkite.services.data.toEmailAddress
 import io.github.oshai.kotlinlogging.Level
 import kotlinx.serialization.json.JsonObject
 import software.amazon.awssdk.regions.Region
@@ -45,6 +46,7 @@ object ProdEnv : TerraformAwsServerlessDomainBuilder<Server>(Server) {
         get() = super.storageBucketPath
     override val debug = true
     override val emergencyContact = "ajdittli@gmail.com".toEmailAddress()
+    override val applicationVpc: AwsVpc = AwsVpc.None
 
     override val region = Region.US_WEST_2!!
 
@@ -90,7 +92,7 @@ object ProdEnv : TerraformAwsServerlessDomainBuilder<Server>(Server) {
         files.awsS3Bucket(signedUrlDuration = 1.days)
         cache.awsDynamoDb()
         secretBasis.generated()
-        telemetrySettings.direct(OpenTelemetrySettings("console", batching = null))
+        telemetrySettings.direct(TelemetryBackend.Settings())
         cors.direct(CorsSettings(
                 limitToDomains = listOf(
                     "app.composable2dos.atmaweapon.net",

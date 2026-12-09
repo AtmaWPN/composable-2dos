@@ -1,6 +1,6 @@
 package com.atmaweapon.composable2dos
 
-import com.lightningkite.EmailAddress
+import com.lightningkite.services.data.EmailAddress
 import com.lightningkite.lightningserver.NotFoundException
 import com.lightningkite.lightningserver.auth.*
 import com.lightningkite.lightningserver.definition.builder.ServerBuilder
@@ -15,7 +15,7 @@ import com.atmaweapon.composable2dos.data.UserEndpoints
 import com.lightningkite.services.database.*
 import com.lightningkite.services.email.Email
 import com.lightningkite.services.email.EmailAddressWithName
-import com.lightningkite.toEmailAddress
+import com.lightningkite.services.data.toEmailAddress
 import kotlinx.html.html
 import kotlinx.html.stream.createHTML
 import kotlinx.serialization.KSerializer
@@ -37,11 +37,7 @@ object UserAuth : PrincipalType<User, Uuid>, ServerBuilder() {
 
     context(server: ServerRuntime)
     override suspend fun fetchByProperty(property: String, value: String): User? = when (property) {
-        "email" -> UserEndpoints.info.table()
-            .run {
-                findOne(condition { it.email eq value.toEmailAddress() })
-                    ?: insertOne(User(email = value.toEmailAddress()))
-            }
+        "email" -> UserEndpoints.info.table().findOne(Condition { it.email eq value.toEmailAddress() })
 
         else -> super.fetchByProperty(property, value)
     }
@@ -80,7 +76,7 @@ object UserAuth : PrincipalType<User, Uuid>, ServerBuilder() {
             pin = pins,
             email = Server.email,
             emailTemplate = { to, pin ->
-                val name = Server.users.info.table().findOne(condition { it.email eq to.toEmailAddress() })?.name
+                val name = Server.users.info.table().findOne(Condition { it.email eq to })?.name
                 Email(
                     subject = "Log In Code",
                     to = listOf(EmailAddressWithName(to)),
@@ -135,6 +131,7 @@ object UserAuth : PrincipalType<User, Uuid>, ServerBuilder() {
     class SessionEndpoints : AuthEndpoints<User, Uuid>(
         principal = UserAuth,
         database = Server.database,
+        cache = Server.cache,
     ) {
         context(server: ServerRuntime)
         override suspend fun requiredProofStrengthFor(subject: User): Int {
@@ -143,7 +140,7 @@ object UserAuth : PrincipalType<User, Uuid>, ServerBuilder() {
 
             val methods = server.proofMethods
                 .filter { it.established(UserAuth, subject) }
-                .filter { it.info.via != backupCodes.info.via }
+                .filter { it.info.via != this@UserAuth.backupCodes.info.via }
 
             return if (methods.size > 1) 20 else 10
         }

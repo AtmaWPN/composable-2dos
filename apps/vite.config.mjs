@@ -4,7 +4,7 @@ export default defineConfig({
     root: "kotlin",
     server: {
         host: true,
-        port: 8941,
+        port: 5173,
         allowedHosts: ["*"],
         proxy: {
             '/api': {

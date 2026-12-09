@@ -25,7 +25,7 @@ import kotlin.time.Clock.System.now
 @Routable("/dashboard")
 class HomePage : Page {
     override val title: Reactive<String> get() = Constant("Dashboard")
-    override fun ViewWriter.render() {
+    override fun ElementWriter.CanAddTheme.render() {
 
         reactive {
             if (currentSession() == null)
@@ -49,81 +49,7 @@ class HomePage : Page {
                     items = taskSets,
                     id = { it._id },
                     render = { taskSet ->
-                        val previewTasks = remember {
-                            currentSession()?.let { session ->
-                                session.tasks.query(Query(
-                                    condition = condition { (it.taskSet eq taskSet()._id) and (it.completedAt eq null) },
-                                    orderBy = sort { it.createdAt.descending() },
-                                    limit = 3,
-                                ))()
-                            } ?: emptyList()
-                        }
-
-                        expanding.frame {
-                            paddingByEdge = Edges(1.rem, 0.rem, 1.rem, 0.rem)
-                            gap = 1.rem
-                            card.unpadded.button {
-                                column {
-                                    row {
-                                        dynamicTheme {
-                                            val hexColor = taskSet().color ?: theme.background.closestColor().toAlphalessWeb()
-                                            ThemeDerivation {
-                                                val bg = Color.fromHexString(hexColor)
-                                                it.copy(id = "taskset_${bg.toInt()}", background = bg, foreground = bg.highlight(1f)).withBack
-                                            }
-                                        }
-                                        expanding.text { ::content { taskSet().title } }
-                                    }
-                                    column {
-                                        gap = 0.dp
-                                        shownWhen { previewTasks().isNotEmpty() }.expanding.text {
-                                            paddingByEdge = Edges(2.rem, 0.rem, 0.rem, 0.3.rem)
-                                            ::content { previewTasks().getOrNull(0)?.title ?: "No Data" }
-                                        }
-                                        shownWhen { previewTasks().size >= 2 }.expanding.text {
-                                            paddingByEdge = Edges(2.rem, 0.rem, 0.rem, 0.3.rem)
-                                            ::content { previewTasks().getOrNull(1)?.title ?: "No Data" }
-                                        }
-                                        shownWhen { previewTasks().size >= 3 }.expanding.text {
-                                            paddingByEdge = Edges(2.rem, 0.rem, 0.rem, 0.3.rem)
-                                            ::content { previewTasks().getOrNull(2)?.title ?: "No Data" }
-                                        }
-                                    }
-                                }
-                                ::action {
-                                    Action(taskSet().title) {
-                                        pageNavigator.navigate(
-                                            TaskSetDetailPage(
-                                                taskSet()._id
-                                            )
-                                        )
-                                    }
-                                }
-                            }
-                            atTopEnd.row {
-                                dynamicTheme {
-                                    val hexColor = taskSet().color ?: return@dynamicTheme null
-                                    ThemeDerivation {
-                                        val bg = Color.fromHexString(hexColor)
-                                        it.copy(id = "taskset_icon_${bg.toInt()}", foreground = bg.highlight(1f)).withoutBack
-                                    }
-                                }
-                                button {
-                                    icon(Icon.settings, "Configure task set")
-                                    onClick {
-                                        pageNavigator.navigate(TaskSetConfigPage(taskSet()._id))
-                                    }
-                                }
-                                danger.button {
-                                    icon(Icon.delete, "Delete task set")
-                                    onClick {
-                                        confirmDanger("Delete task set?", "", "Delete") {
-                                            currentSessionNotNull().taskSets[taskSet()._id].delete()
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        taskSetCard(taskSet)
                     }
                 )
             }
@@ -150,7 +76,7 @@ class HomePage : Page {
                         }
                         close()
                     }
-                    sizeConstraints(minWidth = 20.rem).col {
+                    col {
                         textInput {
                             content bind taskSetName
                             hint = "Title"
@@ -171,6 +97,89 @@ class HomePage : Page {
                         }
                     }
                 } } }
+            }
+        }
+    }
+}
+
+/**
+ * Renders a single task set card in the dashboard grid.
+ */
+private fun ViewWriter.taskSetCard(taskSet: Reactive<TaskSet>) {
+    val previewTasks = remember {
+        currentSession()?.let { session ->
+            session.tasks.query(Query(
+                condition = condition { (it.taskSet eq taskSet()._id) and (it.completedAt eq null) },
+                orderBy = sort { it.createdAt.descending() },
+                limit = 3,
+            ))()
+        } ?: emptyList()
+    }
+
+    expanding.frame {
+        paddingByEdge = Edges(1.rem, 0.rem, 1.rem, 0.rem)
+        card.unpadded.button {
+            column {
+                row {
+                    dynamicTheme {
+                        val hexColor = taskSet().color ?: theme.background.closestColor().toAlphalessWeb()
+                        ThemeDerivation {
+                            val bg = Color.fromHexString(hexColor)
+                            it.copy(id = "taskset_${bg.toInt()}", background = bg, foreground = bg.highlight(1f)).withBack
+                        }
+                    }
+                    expanding.text { ::content { taskSet().title } }
+                }
+                column {
+                    gap = 0.dp
+                    // These are content-sized lines. Applying `expanding` here would add
+                    // flex-grow inside an auto-sized column, which collapses each line to
+                    // zero height and makes the previews invisible.
+                    shownWhen { previewTasks().isNotEmpty() }.text {
+                        paddingByEdge = Edges(2.rem, 0.rem, 0.rem, 0.3.rem)
+                        ::content { previewTasks().getOrNull(0)?.title ?: "No Data" }
+                    }
+                    shownWhen { previewTasks().size >= 2 }.text {
+                        paddingByEdge = Edges(2.rem, 0.rem, 0.rem, 0.3.rem)
+                        ::content { previewTasks().getOrNull(1)?.title ?: "No Data" }
+                    }
+                    shownWhen { previewTasks().size >= 3 }.text {
+                        paddingByEdge = Edges(2.rem, 0.rem, 0.rem, 0.3.rem)
+                        ::content { previewTasks().getOrNull(2)?.title ?: "No Data" }
+                    }
+                }
+            }
+            ::action {
+                Action(taskSet().title) {
+                    pageNavigator.navigate(
+                        TaskSetDetailPage(
+                            taskSet()._id
+                        )
+                    )
+                }
+            }
+        }
+        atTopEnd.row {
+            dynamicTheme {
+                val hexColor = taskSet().color ?: return@dynamicTheme null
+                ThemeDerivation {
+                    val bg = Color.fromHexString(hexColor)
+                    it.copy(id = "taskset_icon_${bg.toInt()}", foreground = bg.highlight(1f)).withoutBack
+                }
+            }
+            button {
+                icon(Icon.settings, "Configure task set")
+                onClick {
+                    pageNavigator.navigate(TaskSetConfigPage(taskSet()._id))
+                }
+            }
+            danger.button {
+                icon(Icon.delete, "Delete task set")
+                onClick {
+                    confirmDanger("Delete task set?", "", "Delete") {
+                        currentSessionNotNull().taskSets[taskSet()._id].delete()
+                    }
+                }
             }
         }
     }

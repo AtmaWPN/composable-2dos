@@ -17,7 +17,7 @@ import com.lightningkite.reactive.extensions.equalTo
 @Routable("/settings")
 class SettingsPage : Page {
     override val title: Reactive<String> get() = Constant("Settings")
-    override fun ViewWriter.render() {
+    override fun ElementWriter.CanAddTheme.render() {
 
         reactive {
             if (currentSession() == null)

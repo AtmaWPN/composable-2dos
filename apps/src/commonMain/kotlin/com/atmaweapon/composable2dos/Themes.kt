@@ -106,12 +106,6 @@ enum class ThemePreferenceFont(val font: () -> FontAndStyle) {
             allCaps = true,
         )
     }),
-//    Fancy(font = {
-//        FontAndStyle(
-//            font = ,
-//            allCaps = true,
-//        )
-//    }),
 }
 
 @Serializable
@@ -121,7 +115,7 @@ enum class ThemePreferenceOption(val make: (ThemePreference) -> Theme) {
     Flat2(make = { Theme.flat2("flat2", 0.6.turns) }),
     ShadLight(make = { Theme.shadCnLike("shad-light", Color.gray(0.95f)) }),
     ShadDark(make = { Theme.shadCnLike("shad-dark", Color.gray(0.05f)) }),
-    Clean(make = { Theme.clean(Color.fromHexString("#27b392")) }),
+    Clean(make = { Theme.clean("#27b392") }),
 
 }
 

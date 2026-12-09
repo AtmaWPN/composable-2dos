@@ -1,12 +1,14 @@
 package com.atmaweapon.composable2dos
 
-import com.lightningkite.EmailAddress
+import com.lightningkite.services.data.EmailAddress
 import com.lightningkite.services.data.*
 import com.lightningkite.services.database.HasId
 import kotlinx.datetime.*
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
 import kotlin.time.Clock.System.now
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
@@ -68,8 +70,26 @@ data class TaskSet(
     @References(User::class) val user: Uuid,
     val title: String,
     val createdAt: Instant = now(),
+    val config: TaskSetConfig = TaskSetConfig(),
     val color: String? = null,
 ) : HasId<Uuid>
+
+@Serializable
+enum class TaskSetFeatures {
+    UNIQUETASKTITLES,
+    ADDFROMTEMPLATES,
+}
+
+@Serializable
+@GenerateDataClassPaths
+data class TaskSetConfig(
+    val featureFlags: Set<TaskSetFeatures> = emptySet(),
+
+    val completedTaskLifetime: Duration = 7.days,
+    val color: String? = null,
+    val description: String? = null,
+    @MultipleReferences(TaskSet::class) val templateSets: Set<Uuid>? = null,
+)
 
 @Serializable
 @GenerateDataClassPaths
@@ -80,4 +100,7 @@ data class Task(
     val title: String,
     val createdAt: Instant = now(),
     val completedAt: Instant? = null,
+
+    // Optional Features
+    val recurredCount: Int? = null,
 ) : HasId<Uuid>

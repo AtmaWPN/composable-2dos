@@ -17,12 +17,13 @@ import com.lightningkite.kiteui.views.l2.dialog
 import com.lightningkite.kiteui.views.l2.icon
 import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.context.reactive
-import com.lightningkite.reactive.context.reactiveSuspending
 import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.core.mutableRemember
 import com.lightningkite.reactive.core.remember
+import com.lightningkite.reactive.extensions.withWrite
 import com.lightningkite.serialization.lensPath
 import com.lightningkite.services.database.*
+import com.lightningkite.services.database.optics.notNull
 import kotlin.time.Clock.System.now
 import kotlin.time.Duration.Companion.days
 import kotlin.uuid.Uuid
@@ -56,7 +57,7 @@ class TaskSetDetailPage(val id: Uuid) : Page {
         ))()
     }
 
-    override fun ViewWriter.render() {
+    override fun ElementWriter.CanAddTheme.render() {
 
         reactive {
             if (currentSession() == null)
@@ -71,40 +72,39 @@ class TaskSetDetailPage(val id: Uuid) : Page {
                 children(
                     items = tasks,
                     id = { it._id },
-                    render = {
+                    render = { task ->
                         row {
                             val completed = mutableRemember {
-                                it().completedAt != null
+                                task().completedAt != null
                             }
 
                             centeredVertically.checkbox {
-                                checked bind completed
-                            }
-
-                            reactiveSuspending {
-                                val newCompleted = completed()
-                                val task = it()
-                                if ((task.completedAt != null) != newCompleted) {
-                                    currentSessionNotNull().tasks[task._id].modify(
-                                        if (newCompleted) modification { it.completedAt assign now() }
-                                        else modification { it.completedAt assign null }
-                                    )
+                                // Write through to the server only when the user toggles the box
+                                // (and only if the underlying value actually changed), instead of
+                                // watching for changes with a reactiveSuspending block.
+                                checked bind completed.withWrite { newValue ->
+                                    if ((task().completedAt != null) != newValue) {
+                                        currentSessionNotNull().tasks[task()._id].modify(
+                                            if (newValue) modification { it.completedAt assign now() }
+                                            else modification { it.completedAt assign null }
+                                        )
+                                    }
                                 }
                             }
                             expanding.row {
                                 centeredVertically.shownWhen { completed() }.strikethrough.text {
-                                    ::content { it().title }
+                                    ::content { task().title }
                                 }
                                 centeredVertically.shownWhen { !completed() }.text {
-                                    ::content { it().title }
+                                    ::content { task().title }
                                 }
                                 expanding.space()
                             }
-                            centeredVertically.danger.sizeConstraints(aspectRatio = 1.0).button {
+                            centeredVertically.sizeConstraints(aspectRatio = 1.0).danger.button {
                                 centered.icon(Icon.delete, "Delete task")
                                 onClick {
                                     confirmDanger("Confirm Deletion?", "", "Delete") {
-                                        currentSessionNotNull().tasks[it()._id].delete()
+                                        currentSessionNotNull().tasks[task()._id].delete()
                                     }
                                 }
                             }
@@ -131,7 +131,7 @@ class TaskSetDetailPage(val id: Uuid) : Page {
                                 )
                                 close()
                             }
-                            sizeConstraints(minWidth = 20.rem).col {
+                            col { sizeConstraints(minWidth = 20.rem).col {
                                 textInput {
                                     content bind taskName
                                     hint = "Task title"
@@ -148,6 +148,7 @@ class TaskSetDetailPage(val id: Uuid) : Page {
                                         action = saveAction
                                     }
                                 }
+                            }
                             }
                         }
                     }
