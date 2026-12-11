@@ -24,6 +24,7 @@ import com.lightningkite.reactive.extensions.withWrite
 import com.lightningkite.serialization.lensPath
 import com.lightningkite.services.database.*
 import com.lightningkite.services.database.optics.notNull
+import kotlinx.coroutines.launch
 import kotlin.time.Clock.System.now
 import kotlin.time.Duration.Companion.days
 import kotlin.uuid.Uuid
@@ -65,6 +66,19 @@ class TaskSetDetailPage(val id: Uuid) : Page {
         }
 
         col {
+            val description = remember {
+                taskSet().description?.takeIf { it.isNotBlank() }
+                    ?: taskSet().config.description?.takeIf { it.isNotBlank() }
+            }
+            shownWhen { description() != null }.col {
+                sizeConstraints(maxHeight = 8.rem).scrolling.col {
+                    text {
+                        paddingByEdge = Edges(0.5.rem, 0.5.rem)
+                        ::content { description() ?: "" }
+                    }
+                }
+            }
+
             expanding.recyclerView {
                 paddingByEdge = Edges(0.5.rem, 0.rem)
                 placer = RecyclerViewPlacerVerticalGrid(1)
@@ -113,6 +127,43 @@ class TaskSetDetailPage(val id: Uuid) : Page {
                 )
             }
 
+            shownWhen {
+                taskSet().config.featureFlags.contains(TaskSetFeatures.SHOW_RESET)
+            }.danger.button {
+                centered.text("Reset All Tasks")
+                onClick {
+                    launch {
+                        val session = currentSessionNotNull()
+                        val completedCondition = condition<Task> {
+                            (it.taskSet eq id) and (it.user eq session.userId) and (it.completedAt neq null)
+                        }
+                        val completedCount = session.api.task.count(completedCondition)
+                        if (completedCount == 0) return@launch
+
+                        suspend fun resetAllTasks() {
+                            session.tasks.bulkModify(
+                                MassModification(
+                                    condition = completedCondition,
+                                    modification = modification { it.completedAt assign null }
+                                )
+                            )
+                        }
+
+                        if (completedCount > 10) {
+                            confirmDanger(
+                                "Reset all tasks?",
+                                "This will mark $completedCount completed tasks as incomplete.",
+                                "Reset"
+                            ) {
+                                resetAllTasks()
+                            }
+                        } else {
+                            resetAllTasks()
+                        }
+                    }
+                }
+            }
+
             important.button {
                 centered.text("Create New Task")
                 ::action {
@@ -121,14 +172,38 @@ class TaskSetDetailPage(val id: Uuid) : Page {
                             val taskName = mutableRemember { "" }
                             val saveAction = Action("Save") {
                                 val session = currentSessionNotNull()
-                                session.tasks.add(
-                                    Task(
-                                        title = taskName(),
-                                        user = session.userId,
-                                        taskSet = id,
-                                        createdAt = now()
+                                val title = taskName()
+                                val existing = if (taskSet().config.featureFlags.contains(TaskSetFeatures.UNIQUE_TASK_TITLES)) {
+                                    session.tasks.query(
+                                        Query(
+                                            condition = condition {
+                                                (it.taskSet eq id) and
+                                                    (it.user eq session.userId) and
+                                                    (it.title eq title)
+                                            },
+                                            orderBy = sort { it.createdAt.descending() },
+                                            limit = 1,
+                                        )
+                                    )().firstOrNull()
+                                } else null
+
+                                if (existing != null) {
+                                    session.tasks[existing._id].modify(
+                                        modification {
+                                            it.completedAt assign null
+                                            it.recurredCount assign ((existing.recurredCount ?: 0) + 1)
+                                        }
                                     )
-                                )
+                                } else {
+                                    session.tasks.add(
+                                        Task(
+                                            title = title,
+                                            user = session.userId,
+                                            taskSet = id,
+                                            createdAt = now()
+                                        )
+                                    )
+                                }
                                 close()
                             }
                             col { sizeConstraints(minWidth = 20.rem).col {

@@ -72,12 +72,15 @@ data class TaskSet(
     val createdAt: Instant = now(),
     val config: TaskSetConfig = TaskSetConfig(),
     val color: String? = null,
+    val description: String? = null,
 ) : HasId<Uuid>
 
 @Serializable
 enum class TaskSetFeatures {
-    UNIQUETASKTITLES,
-    ADDFROMTEMPLATES,
+    UNIQUE_TASK_TITLES,
+    ADD_FROM_TEMPLATES,
+    HIDE_PREVIEW,
+    SHOW_RESET, // display "reset tasks" button on task set for marking all tasks incomplete
 }
 
 @Serializable
@@ -85,7 +88,7 @@ enum class TaskSetFeatures {
 data class TaskSetConfig(
     val featureFlags: Set<TaskSetFeatures> = emptySet(),
 
-    val completedTaskLifetime: Duration = 7.days,
+    val completedTaskLifetime: Duration? = 7.days, // null => unlimited lifetime
     val color: String? = null,
     val description: String? = null,
     @MultipleReferences(TaskSet::class) val templateSets: Set<Uuid>? = null,

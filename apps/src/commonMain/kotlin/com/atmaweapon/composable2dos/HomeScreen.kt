@@ -34,10 +34,12 @@ class HomePage : Page {
 
         val taskSets = remember {
             currentSession()?.let { session ->
-                session.taskSets.query(Query(
-                    condition = condition { it.user eq session.userId },
-                    orderBy = sort { it.title.ascending() },
-                ))()
+                session.taskSets.query(
+                    Query(
+                        condition = condition { it.user eq session.userId },
+                        orderBy = sort { it.title.ascending() },
+                    )
+                )()
             } ?: emptyList()
         }
 
@@ -64,39 +66,47 @@ class HomePage : Page {
 
             important.button {
                 centered.text("Create New Task Set")
-                ::action { Action("Create New Task Set") { dialog { close ->
-                    val taskSetName = mutableRemember { "" }
-                    val saveAction = Action("Save") {
-                        currentSession()?.let { session ->
-                            session.taskSets.add(TaskSet(
-                                title = taskSetName(),
-                                user = session.userId,
-                                createdAt = now()
-                            ))
-                        }
-                        close()
-                    }
-                    col {
-                        textInput {
-                            content bind taskSetName
-                            hint = "Title"
-                            requestFocus()
-                            action = saveAction
-                        }
-                        row {
-                            button {
-                                centered.text("Cancel")
-                                ::action { Action("Cancel") {
-                                    close()
-                                } }
+                ::action {
+                    Action("Create New Task Set") {
+                        dialog { close ->
+                            val taskSetName = mutableRemember { "" }
+                            val saveAction = Action("Save") {
+                                currentSession()?.let { session ->
+                                    session.taskSets.add(
+                                        TaskSet(
+                                            title = taskSetName(),
+                                            user = session.userId,
+                                            createdAt = now()
+                                        )
+                                    )
+                                }
+                                close()
                             }
-                            important.button {
-                                centered.text("Save")
-                                action = saveAction
+                            col {
+                                textInput {
+                                    content bind taskSetName
+                                    hint = "Title"
+                                    requestFocus()
+                                    action = saveAction
+                                }
+                                row {
+                                    button {
+                                        centered.text("Cancel")
+                                        ::action {
+                                            Action("Cancel") {
+                                                close()
+                                            }
+                                        }
+                                    }
+                                    important.button {
+                                        centered.text("Save")
+                                        action = saveAction
+                                    }
+                                }
                             }
                         }
                     }
-                } } }
+                }
             }
         }
     }
@@ -107,13 +117,16 @@ class HomePage : Page {
  */
 private fun ViewWriter.taskSetCard(taskSet: Reactive<TaskSet>) {
     val previewTasks = remember {
-        currentSession()?.let { session ->
-            session.tasks.query(Query(
-                condition = condition { (it.taskSet eq taskSet()._id) and (it.completedAt eq null) },
-                orderBy = sort { it.createdAt.descending() },
-                limit = 3,
-            ))()
-        } ?: emptyList()
+        currentSession()?.takeIf { !taskSet().config.featureFlags.contains(TaskSetFeatures.HIDE_PREVIEW) }
+            ?.let { session ->
+                session.tasks.query(
+                    Query(
+                        condition = condition { (it.taskSet eq taskSet()._id) and (it.completedAt eq null) },
+                        orderBy = sort { it.createdAt.descending() },
+                        limit = 3,
+                    )
+                )()
+            } ?: emptyList()
     }
 
     expanding.frame {
@@ -125,16 +138,21 @@ private fun ViewWriter.taskSetCard(taskSet: Reactive<TaskSet>) {
                         val hexColor = taskSet().color ?: theme.background.closestColor().toAlphalessWeb()
                         ThemeDerivation {
                             val bg = Color.fromHexString(hexColor)
-                            it.copy(id = "taskset_${bg.toInt()}", background = bg, foreground = bg.highlight(1f)).withBack
+                            it.copy(
+                                id = "taskset_${bg.toInt()}",
+                                background = bg,
+                                foreground = bg.highlight(1f)
+                            ).withBack
                         }
                     }
                     expanding.text { ::content { taskSet().title } }
                 }
-                column {
+                shownWhen { !taskSet().config.featureFlags.contains(TaskSetFeatures.HIDE_PREVIEW) }.column {
                     gap = 0.dp
-                    // These are content-sized lines. Applying `expanding` here would add
-                    // flex-grow inside an auto-sized column, which collapses each line to
-                    // zero height and makes the previews invisible.
+                    shownWhen { previewTasks().isEmpty() }.text {
+                        paddingByEdge = Edges(2.rem, 0.rem, 0.rem, 0.3.rem)
+                        content = "No tasks"
+                    }
                     shownWhen { previewTasks().isNotEmpty() }.text {
                         paddingByEdge = Edges(2.rem, 0.rem, 0.rem, 0.3.rem)
                         ::content { previewTasks().getOrNull(0)?.title ?: "No Data" }

@@ -5,6 +5,7 @@ import com.atmaweapon.composable2dos.sdk.currentSessionNotNull
 import com.lightningkite.kiteui.Routable
 import com.lightningkite.kiteui.models.Color
 import com.lightningkite.kiteui.models.Icon
+import com.lightningkite.kiteui.models.KeyboardHints
 import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.navigation.Page
 import com.lightningkite.kiteui.navigation.pageNavigator
@@ -85,13 +86,14 @@ class TaskSetConfigPage(val id: Uuid) : Page {
                 }
             }
 
-            fieldTheme.textInput {
+            sizeConstraints(minHeight = 8.rem).fieldTheme.textArea {
                 content bind remember { configDraft().description ?: "" }
                     .withWrite { newDesc ->
                         val currentConfig = configDraft.awaitOnce()
                         configDraft.valueSet(currentConfig.copy(description = newDesc.takeIf { it.isNotBlank() }))
                     }
                 hint = "Description (optional)"
+                keyboardHints = KeyboardHints.paragraph
             }
 
             space()
@@ -135,22 +137,36 @@ class TaskSetConfigPage(val id: Uuid) : Page {
                         configDraft.valueSet(currentConfig.copy(featureFlags = newFlags))
                     }
 
-                // Unique Task Titles
                 row {
                     checkbox {
-                        checked bind featuresLens.contains(TaskSetFeatures.UNIQUETASKTITLES)
+                        checked bind featuresLens.contains(TaskSetFeatures.UNIQUE_TASK_TITLES)
                     }
                     space()
                     text("Require unique task titles")
                 }
 
-                // Add from Templates
                 row {
                     checkbox {
-                        checked bind featuresLens.contains(TaskSetFeatures.ADDFROMTEMPLATES)
+                        checked bind featuresLens.contains(TaskSetFeatures.ADD_FROM_TEMPLATES)
                     }
                     space()
                     text("Allow adding from templates")
+                }
+
+                row {
+                    checkbox {
+                        checked bind featuresLens.contains(TaskSetFeatures.HIDE_PREVIEW)
+                    }
+                    space()
+                    text("Hide task preview on dashboard")
+                }
+
+                row {
+                    checkbox {
+                        checked bind featuresLens.contains(TaskSetFeatures.SHOW_RESET)
+                    }
+                    space()
+                    text("Reset all tasks button")
                 }
             }
 

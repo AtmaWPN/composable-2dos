@@ -10,6 +10,8 @@ import com.lightningkite.reactive.core.*
 import com.lightningkite.reactive.extensions.*
 import com.lightningkite.reactive.lensing.lens
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import kotlin.math.*
 
 // ─── OKHSV color math ────────────────────────────────────────────────────────
@@ -329,7 +331,14 @@ private fun ViewWriter.colorSlider(
 
                 private fun update(x: Double, width: Double) {
                     val newValue = (x / width).coerceIn(0.0, 1.0)
-                    reactiveSuspending {
+                    // Keep the write out of any reactive calculation. In particular, a Draft's
+                    // buffer is a mutable remember; writing it from inside a calculation that is
+                    // currently reading the bound color re-enters that calculation.
+                    launch {
+                        // Let the current reactive propagation finish before mutating the bound
+                        // value; `launch` can otherwise start undispatched and write the Draft's
+                        // buffer while a calculation that reads that buffer is still running.
+                        yield()
                         try {
                             value.set(newValue)
                         } catch (e: CancellationException) {
@@ -400,14 +409,31 @@ private fun ViewWriter.colorSlider(
 
 fun ElementWriter.CanAddTheme.okhsvColorPicker(color: MutableReactive<Color>) {
     col {
-        // Derive the OKHSV state directly from the bound color. Writes are routed through
-        // `edits`, which pushes the converted color back to `color` once. Keeping `okhsv`
-        // derived (instead of as a separate mutable signal that also writes to `color`)
-        // avoids a reactive write-after-read loop. Doing that loop in a reactive block
-        // causes ReactiveReentrancyException on pages that bind `color` to a Draft.
-        val okhsv = remember { OkhsvColor.fromRGB(color()) }
-        val edits = okhsv.withWrite { newOkhsv ->
-            color.set(newOkhsv.toRGB())
+        // Keep the picker's own state locally. Once the user edits a slider, `okhsv` is
+        // overridden and stops following `color`, so writing the bound color cannot re-enter
+        // the OKHSV calculation. External color changes are picked up by the tolerance check
+        // below, which resets the local state only when the color really changed elsewhere.
+        val okhsv = MutableRemember { OkhsvColor.fromRGB(color()) }
+        val edits = object : MutableReactive<OkhsvColor> {
+            override val state: ReactiveState<OkhsvColor> get() = okhsv.state
+            override fun addListener(listener: () -> Unit): Release = okhsv.addListener(listener)
+            override suspend fun set(value: OkhsvColor) {
+                okhsv.valueSet(value)
+                color.set(value.toRGB())
+            }
+        }
+
+        reactive {
+            val external = color()
+            val local = okhsv.state.getOrNull() ?: return@reactive
+            val localRgb = local.toRGB()
+            val tolerance = 0.01f
+            val changedElsewhere =
+                abs(external.red - localRgb.red) > tolerance ||
+                    abs(external.green - localRgb.green) > tolerance ||
+                    abs(external.blue - localRgb.blue) > tolerance ||
+                    abs(external.alpha - localRgb.alpha) > tolerance
+            if (changedElsewhere) okhsv.reset()
         }
 
         val gradientGrit = 8
